@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+#
+# Alpharooter - guided, device-aware Android root workflow helper.
+# Automates the legitimate ADB/fastboot + Magisk path; guides vendor-specific routes.
+# It is NOT a universal exploit and will not break a locked bootloader.
+#
+set -o pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  case "$SOURCE" in /*) ;; *) SOURCE="$DIR/$SOURCE" ;; esac
+done
+AR_ROOT="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+
+for _a in "$@"; do [ "$_a" = "--no-color" ] && export NO_COLOR=1; done
+
+for lib in common deps devices detect magisk wireless playbooks ios jailbreak; do
+  # shellcheck source=/dev/null
+  . "$AR_ROOT/lib/$lib.sh"
+done
+
+banner() {
+  printf '%s' "$C_MAGENTA$C_BOLD"
+  cat <<'EOF'
+    _    _       _           _            _
+   / \  | |_ __ | |__   __ _| |_ ___  ___| |_ ___ _ __
+  / _ \ | | '_ \| '_ \ / _` | __/ _ \/ _ \ __/ _ \ '__|
+ / ___ \| | |_) | | | | (_| | || (_) |  __/ ||  __/ |
+/_/   \_\_| .__/|_| |_|\__,_|\__\___/ \___|\__\___|_|
+          |_|   device-aware Android root workflow
+EOF
+  printf '%s' "$C_RESET"
+  printf '  %sv%s%s  |  %s\n\n' "$C_DIM" "$AR_VERSION" "$C_RESET" "$(uname -s 2>/dev/null)"
+}
+
+usage() {
+  cat <<EOF
+${C_BOLD}Alpharooter${C_RESET} - guided Android root workflow (ADB/fastboot + Magisk)
+
+${C_BOLD}USAGE${C_RESET}
+  alpharooter                 Interactive: detect, report, suggest, then guide
+  alpharooter --detect        Detect device and print report (no changes)
+  alpharooter --root [IMG]    Guided root workflow (optionally pass boot/init_boot.img)
+  alpharooter --unlock        Guided bootloader unlock only
+  alpharooter --flash IMG     Flash an already-patched image
+  alpharooter --module ZIP    Install a Magisk module zip on an already-rooted device
+  alpharooter --setup         Provision adb/fastboot + optional components + udev
+  alpharooter --doctor        Audit toolchain, drivers and required hardware
+  alpharooter --ios           Read-only iOS detection + jailbreak advisory (no exploit)
+  alpharooter --jailbreak     Launch an installed iOS backend (palera1n/checkra1n) on your device
+  alpharooter --version
+  alpharooter --help
+
+${C_BOLD}WIRELESS (ADB over Wi-Fi)${C_RESET}
+  alpharooter --pair HOST:PORT CODE     Pair a device (Android 11+ wireless debugging)
+  alpharooter --connect HOST:PORT       Connect over any reachable IP (Wi-Fi/LAN/tether)
+  alpharooter --tcpip [PORT]            Switch a USB device to TCP mode (default 5555)
+  alpharooter --disconnect [HOST:PORT]  Drop wireless session(s)
+
+  Wireless ADB handles detect / patch / install / verify. Bootloader unlock and
+  boot-partition FLASHING still require USB fastboot — there is no honest
+  wireless fastboot on stock devices. Alpharooter hands off and tells you when.
+
+  Bluetooth: there is NO ADB-over-Bluetooth and NO fastboot-over-Bluetooth.
+  Bluetooth tethering only provides an IP, so it just piggybacks the TCP ADB path
+  above (--connect IP:5555). It is slow/unreliable and still cannot flash.
+
+${C_BOLD}OPTIONS${C_RESET}
+  --partition NAME            Force patch/flash partition (boot|init_boot)
+  --allow-self                Allow operating on the device this tool runs on (off by default)
+  -y, --yes                   Auto-accept install prompts (non-interactive provisioning)
+  --no-color                  Disable ANSI colors
+
+${C_BOLD}SELF-PROTECTION${C_RESET}
+  If Alpharooter runs on Android (e.g. Termux) and detects that the ADB target is
+  the same phone, it refuses destructive actions unless you pass --allow-self.
+  This is best-effort; still double-check you are pointed at the other phone.
+
+${C_BOLD}NOTES${C_RESET}
+  - Requires USB: platform-tools on PC, or 'pkg install android-tools' in Termux.
+  - Termux + unrooted host: plain adb/fastboot cannot see USB; install termux-adb
+    (https://github.com/nohajc/termux-adb) for rootless 'termux-adb'/'termux-fastboot'.
+    --setup offers this on Termux only; PC/Linux/macOS/Windows use normal adb/fastboot.
+  - iOS is NOT supported for rooting/jailbreaking. There is no universal iOS root
+    and no ADB/fastboot/Magisk; use --ios for a read-only advisory.
+  - iOS jailbreak is a FRONT-END only: --jailbreak launches a palera1n/checkra1n you
+    installed yourself. No exploit is bundled/downloaded. A5-A11 bootrom only; A12+
+    has no public bootrom jailbreak. Devices you own; legality varies by country.
+  - Root paths are device-specific. Locked bootloaders with no public unlock
+    cannot be rooted by this tool (or any honest one).
+  - Unlocking wipes data. Patching the wrong image can bootloop. You accept the risk.
+
+Set ${C_BOLD}NO_COLOR=1${C_RESET} to disable color.
+EOF
+}
+
+need_device_or_exit() {
+  require_adb
+  run_detection
+  if [ "$DEVICE_MODE" = "none" ]; then
+    warn "No device detected."
+    local others; others="$(adb_available && adb_other_devices)"
+    if [ -n "$others" ]; then
+      warn "ADB sees but cannot use:"
+      printf '%s\n' "$others" | while IFS= read -r d; do bullet "$d"; done
+      bullet "Unauthorized? Accept the 'Allow USB debugging' prompt on the phone."
+      bullet "Offline? Replug USB / run: adb kill-server && adb start-server"
+    else
+      bullet "Enable Developer options > USB debugging, then replug USB and accept the prompt."
+    fi
+    return 1
+  fi
+  return 0
+}
+
+cmd_setup() {
+  detect_environment
+  ensure_tools
+  offer_optional_installs
+  doctor
+  print_hardware_checklist
+}
+
+cmd_doctor() {
+  detect_environment
+  doctor
+  print_hardware_checklist
+}
+
+cmd_detect() {
+  detect_environment
+  ensure_tools
+  if ! adb_available; then
+    warn "adb unavailable; skipping device detection."
+    return 1
+  fi
+  need_device_or_exit || true
+  print_report
+  suggest_next_step
+}
+
+cmd_unlock() {
+  detect_environment
+  ensure_tools
+  need_device_or_exit || exit 1
+  assert_not_self || exit 1
+  fastboot_unlock_guided
+}
+
+cmd_flash() {
+  local img="${1:-}" part=""
+  [ -n "$img" ] || die "Usage: alpharooter --flash /path/to/magisk_patched.img"
+  [ -f "$img" ] || die "No such image: $img"
+  detect_environment
+  ensure_tools
+  need_device_or_exit || exit 1
+  assert_not_self || exit 1
+  part="${PATCH_PARTITION_OVERRIDE:-${PATCH_PARTITION:-boot}}"
+  flash_patched_image "$img" "$part"
+}
+
+cmd_root() {
+  local bootimg="${1:-}"
+  detect_environment
+  ensure_tools
+  ensure_magisk_apk_cached || true
+  if ! need_device_or_exit; then
+    if [ "$DEVICE_MODE" = "none" ] && confirm "Wait and retry detection?" y; then
+      reconnect_wait adb || die "No device; connect with USB debugging on."
+    else
+      exit 1
+    fi
+  fi
+  run_detection
+  print_report
+  assert_not_self || exit 1
+  suggest_next_step
+  playbook_router "$bootimg"
+}
+
+cmd_interactive() {
+  banner
+  detect_environment
+  ensure_tools
+  ensure_magisk_apk_cached || true
+  need_device_or_exit || { suggest_next_step; exit 1; }
+  print_report
+  assert_not_self || exit 1
+  suggest_next_step
+
+  if [ "$ROOTED" = "yes" ]; then
+    info "Device already rooted; nothing to do. Use --root to re-patch/update."
+    return 0
+  fi
+
+  printf '\n'
+  if confirm "Start the guided root workflow for this device?" y; then
+    playbook_router ""
+  else
+    info "No changes made."
+  fi
+}
+
+main() {
+  prepend_bundled_tools
+  local action="interactive" root_img="" flash_img="" part_override="" module_zip=""
+  local conn_arg="" pair_target="" pair_code=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage; exit 0 ;;
+      -v|--version) printf '%s %s\n' "$AR_NAME" "$AR_VERSION"; exit 0 ;;
+      --setup) action="setup"; shift ;;
+      --doctor) action="doctor"; shift ;;
+      --ios) action="ios"; shift ;;
+      --jailbreak) action="jailbreak"; shift ;;
+      --detect|--status) action="detect"; shift ;;
+      --unlock) action="unlock"; shift ;;
+      --root)
+        action="root"; shift
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then root_img="$1"; shift; fi
+        ;;
+      --flash)
+        action="flash"; shift
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then flash_img="$1"; shift; fi
+        ;;
+      --module)
+        action="module"; shift
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then module_zip="$1"; shift; fi
+        ;;
+      --connect)
+        action="connect"; shift
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then conn_arg="$1"; shift; fi
+        ;;
+      --pair)
+        action="pair"; shift
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then pair_target="$1"; shift; fi
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then pair_code="$1"; shift; fi
+        ;;
+      --tcpip)
+        action="tcpip"; shift
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then conn_arg="$1"; shift; fi
+        ;;
+      --disconnect)
+        action="disconnect"; shift
+        if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then conn_arg="$1"; shift; fi
+        ;;
+      --partition)
+        shift
+        if [ $# -gt 0 ]; then part_override="$1"; shift; fi
+        ;;
+      --allow-self) ALLOW_SELF=1; export ALLOW_SELF; shift ;;
+      -y|--yes|--auto) AUTO_YES=1; export AUTO_YES; shift ;;
+      --no-color) shift ;;
+      *) err "Unknown argument: $1"; usage; exit 2 ;;
+    esac
+  done
+
+  if [ -n "$part_override" ]; then
+    PATCH_PARTITION_OVERRIDE="$part_override"
+    export PATCH_PARTITION_OVERRIDE
+  fi
+
+  case "$action" in
+    setup) cmd_setup ;;
+    doctor) cmd_doctor ;;
+    ios) cmd_ios ;;
+    jailbreak) cmd_jailbreak ;;
+    detect) cmd_detect ;;
+    unlock) cmd_unlock ;;
+    root) cmd_root "$root_img" ;;
+    flash) cmd_flash "$flash_img" ;;
+    module) cmd_module "$module_zip" ;;
+    connect) cmd_connect "$conn_arg" ;;
+    pair) cmd_pair "$pair_target" "$pair_code" ;;
+    tcpip) cmd_tcpip "${conn_arg:-5555}" ;;
+    disconnect) cmd_disconnect "$conn_arg" ;;
+    *) cmd_interactive ;;
+  esac
+}
+
+main "$@"

@@ -1,0 +1,22 @@
+# Alpharooter device-support database (best-effort, curated; NOT exhaustive).
+# Columns are TAB-separated:
+#   match_tokens   method   patch_partition   firmware_source   notes
+# match_tokens = comma-separated lowercase substrings matched against codename/model/brand.
+# patch_partition = auto means "SDK-based: init_boot on Android 13+, else boot".
+# This is guidance, not a guarantee; verify against your exact build.
+
+# ----- Google Pixel -----
+husky,panther,cheetah,lynx,felix,tangor,bluejay,oriole,raven,redfin,bramble,barbet,sunfish,coral,flame,blueline,crosshatch,sargo,taimen,muskie,sailfish,google	fastboot+magisk	init_boot	https://developers.google.com/android/images	Pixel: enable OEM unlocking, fastboot flashing unlock, use exact factory image build
+# ----- Samsung -----
+samsung,sm-	odin/heimdall	ap	https://www.sammobile.com/firmwares/ or vendor	Samsung: Download mode + Odin/Heimdall; unlocking trips Knox; patch AP with Magisk then flash AP
+# ----- Xiaomi -----
+xiaomi,redmi,poco	mi-unlock+boot	init_boot	https://xiaomifirmwareupdater.com/	Xiaomi: bind account in Mi Unlock, 168h wait, then fastboot unlock + Magisk
+# ----- Fastboot-unlockable brands -----
+oneplus,oneplusb,op	fastboot+magisk	auto	https://oxygenos.oneplus.com/ or vendor	OnePlus: fastboot flashing unlock; some carrier models are not unlockable
+nothing,spacewar,ares,pong,dubai,tetris	fastboot+magisk	init_boot	https://nothing.tech/pages/firmware	Nothing: enable OEM unlocking; factory images from vendor
+motorola,moto,devon,rhode,hawaii,lyriq	fastboot+magisk	auto	https://en-us.support.motorola.com/	Motorola: 'OEM unlocking' toggle + fastboot oem unlock (varies by SKU)
+sony,xperia	fastboot+magisk	auto	https://developer.sony.com/	Sony: fastboot oem unlock with unlock code from Sony
+fairphone,fp	fastboot+magisk	auto	https://support.fairphone.com/	Fairphone: official bootloader unlock supported
+asus,zenfone,rog	fastboot+magisk	auto	https://www.asus.com/support/	ASUS: unlock tool/app may be required per model
+# ----- MediaTek BROM -----
+mediatek,mtk	mtkclient+BROM	auto	https://github.com/bkerler/mtkclient	MediaTek: fastboot if unlockable, else mtkclient/BROM; some units need test points

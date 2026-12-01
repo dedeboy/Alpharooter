@@ -86,15 +86,15 @@ assert_not_self() {
 }
 
 adb_ready_devices() {
-  adb devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1}'
+  run_timeout 5 adb devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1}'
 }
 
 fastboot_ready_devices() {
-  fastboot devices 2>/dev/null | awk 'NF>=2{print $1}'
+  run_timeout 5 fastboot devices 2>/dev/null | awk 'NF>=2{print $1}'
 }
 
 adb_other_devices() {
-  adb devices 2>/dev/null | awk 'NR>1 && $2!="" && $2!="device"{print $1" ("$2")"}'
+  run_timeout 5 adb devices 2>/dev/null | awk 'NR>1 && $2!="" && $2!="device"{print $1" ("$2")"}'
 }
 
 detect_mode() {

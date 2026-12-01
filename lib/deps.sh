@@ -370,9 +370,27 @@ mtk_bin() {
 # Run mtkclient with argv (no shell). Returns 127 if not installed.
 mtk_run() {
   local bin
-  bin="$(mtk_bin)" || { err "mtkclient not installed. Run: python3 -m pip install --user mtkclient"; return 127; }
+  bin="$(mtk_bin)" || { err "mtkclient not installed. Run: pip install git+https://github.com/bkerler/mtkclient.git"; return 127; }
   # shellcheck disable=SC2086
   $bin "$@"
+}
+
+# Install mtkclient (not on PyPI; falls back to the GitHub repo). Returns 1 on failure.
+install_mtkclient() {
+  have python3 || { err "python3 required for mtkclient"; return 1; }
+  info "python3 -m pip install --user mtkclient"
+  if python3 -m pip install --user mtkclient 2>/dev/null; then
+    ok "mtkclient installed."
+    return 0
+  fi
+  info "Not on PyPI; installing from GitHub"
+  info "python3 -m pip install --user git+https://github.com/bkerler/mtkclient.git"
+  if python3 -m pip install --user "git+https://github.com/bkerler/mtkclient.git"; then
+    ok "mtkclient installed."
+    return 0
+  fi
+  err "mtkclient install failed; run manually: pip install git+https://github.com/bkerler/mtkclient.git"
+  return 1
 }
 
 heimdall_bin() {
@@ -537,11 +555,10 @@ offer_optional_installs() {
   if [ "${ENV_KIND:-}" = "linux" ] && want "Install Android udev rules for non-root USB access?" y; then
     install_udev_rules
   fi
-  if [ "${ENV_KIND:-}" = "termux" ] && ! have termux-usb && want "Install termux-api (USB-OTG helpers)?" y; then
+  if [ "${ENV_KIND:-}" = "termux" ] && { ! have termux-usb || ! have termux-api; } && want "Install termux-api (USB-OTG helpers)?" y; then
     pkg_install termux-api
   fi
   if ! mtkclient_present && have_any python3 && want "Install mtkclient (MediaTek BROM toolkit) via pip?" y; then
-    info "python3 -m pip install --user mtkclient"
-    python3 -m pip install --user mtkclient || err "pip install mtkclient failed"
+    install_mtkclient
   fi
 }

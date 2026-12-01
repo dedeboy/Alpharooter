@@ -241,13 +241,11 @@ playbook_mediatek_backend() {
   step "mtkclient BROM backend"
   if ! mtkclient_present; then
     warn "mtkclient is not installed."
-    bullet "Install: python3 -m pip install --user mtkclient"
+    bullet "Install: pip install git+https://github.com/bkerler/mtkclient.git"
     bullet "Also needs: libusb + udev (run 'alpharooter --setup')."
     if want "Install mtkclient via pip now?" y; then
       have python3 || install_component python || return 1
-      info "python3 -m pip install --user mtkclient"
-      python3 -m pip install --user mtkclient || { err "pip install failed."; return 1; }
-      ok "mtkclient installed."
+      install_mtkclient || return 1
     else
       return 1
     fi

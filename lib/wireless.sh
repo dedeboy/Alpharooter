@@ -56,8 +56,8 @@ cmd_connect() {
   info "adb connect $target"
   adb connect "$target" || die "adb connect failed."
   sleep 1
-  adb devices
-  if adb devices 2>/dev/null | awk '{print $1}' | grep -qx "$target"; then
+  run_timeout 5 "${ADB_BIN:-adb}" devices
+  if run_timeout 5 "${ADB_BIN:-adb}" devices 2>/dev/null | awk '{print $1}' | grep -qx "$target"; then
     ok "Connected to $target"
   else
     warn "Not shown as connected. Check the phone is on the same network (Wi-Fi/LAN/Bluetooth tether) and adbd is listening."

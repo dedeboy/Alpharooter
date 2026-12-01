@@ -18,7 +18,7 @@ detect_environment() {
   resolve_backends
 }
 
-adbp() { adb_shell getprop "$1" | tr -d '\n'; }
+adbp() { run_timeout 10 "${ADB_BIN:-adb}" -s "$SERIAL" shell getprop "$1" 2>/dev/null | tr -d '\r\n'; }
 
 adb_shell() { adb -s "$SERIAL" shell "$@" 2>/dev/null | tr -d '\r'; }
 
@@ -86,15 +86,15 @@ assert_not_self() {
 }
 
 adb_ready_devices() {
-  run_timeout 5 adb devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1}'
+  run_timeout 5 "${ADB_BIN:-adb}" devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1}'
 }
 
 fastboot_ready_devices() {
-  run_timeout 5 fastboot devices 2>/dev/null | awk 'NF>=2{print $1}'
+  run_timeout 5 "${FASTBOOT_BIN:-fastboot}" devices 2>/dev/null | awk 'NF>=2{print $1}'
 }
 
 adb_other_devices() {
-  run_timeout 5 adb devices 2>/dev/null | awk 'NR>1 && $2!="" && $2!="device"{print $1" ("$2")"}'
+  run_timeout 5 "${ADB_BIN:-adb}" devices 2>/dev/null | awk 'NR>1 && $2!="" && $2!="device"{print $1" ("$2")"}'
 }
 
 detect_mode() {
@@ -149,13 +149,13 @@ gather_adb_info() {
 
 gather_fastboot_info() {
   local out
-  out="$(fastboot -s "$SERIAL" getvar unlocked 2>&1)"
+  out="$(run_timeout 10 "${FASTBOOT_BIN:-fastboot}" -s "$SERIAL" getvar unlocked 2>&1)"
   FB_UNLOCKED="$(printf '%s' "$out" | sed -n 's/.*unlocked:[[:space:]]*//p' | head -n1 | tr -d '\r')"
-  out="$(fastboot -s "$SERIAL" getvar current-slot 2>&1)"
+  out="$(run_timeout 10 "${FASTBOOT_BIN:-fastboot}" -s "$SERIAL" getvar current-slot 2>&1)"
   FB_SLOT="$(printf '%s' "$out" | sed -n 's/.*current-slot:[[:space:]]*//p' | head -n1 | tr -d '\r')"
-  out="$(fastboot -s "$SERIAL" getvar product 2>&1)"
+  out="$(run_timeout 10 "${FASTBOOT_BIN:-fastboot}" -s "$SERIAL" getvar product 2>&1)"
   FB_PRODUCT="$(printf '%s' "$out" | sed -n 's/.*product:[[:space:]]*//p' | head -n1 | tr -d '\r')"
-  out="$(fastboot -s "$SERIAL" getvar secure 2>&1)"
+  out="$(run_timeout 10 "${FASTBOOT_BIN:-fastboot}" -s "$SERIAL" getvar secure 2>&1)"
   FB_SECURE="$(printf '%s' "$out" | sed -n 's/.*secure:[[:space:]]*//p' | head -n1 | tr -d '\r')"
 }
 

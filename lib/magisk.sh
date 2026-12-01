@@ -207,7 +207,7 @@ pull_patched_image() {
 wait_for_fastboot() {
   local i=0
   while [ "$i" -lt 90 ]; do
-    if fastboot devices 2>/dev/null | grep -q .; then return 0; fi
+    if run_timeout 5 "${FASTBOOT_BIN:-fastboot}" devices 2>/dev/null | grep -q .; then return 0; fi
     sleep 1; i=$((i+1))
   done
   return 1
@@ -216,7 +216,7 @@ wait_for_fastboot() {
 wait_for_adb() {
   local i=0
   while [ "$i" -lt 90 ]; do
-    if adb devices 2>/dev/null | awk '$2=="device"' | grep -q .; then return 0; fi
+    if run_timeout 5 "${ADB_BIN:-adb}" devices 2>/dev/null | awk '$2=="device"' | grep -q .; then return 0; fi
     sleep 1; i=$((i+1))
   done
   return 1

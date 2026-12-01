@@ -25,6 +25,8 @@ detail(){ printf '      %s%s%s\n' "$C_DIM" "$*" "$C_RESET"; }
 
 die() { err "$*"; exit 1; }
 
+# Run an EXECUTABLE (not a shell function) with a cap; $ADB_BIN/$FASTBOOT_BIN,
+# never the adb()/fastboot() wrappers — `timeout` cannot exec shell functions.
 run_timeout() {
   local secs="$1"; shift
   if have timeout; then timeout "$secs" "$@"; else "$@"; fi

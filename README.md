@@ -68,6 +68,7 @@ alpharooter --setup         # provision adb/fastboot + optional tools + udev
 alpharooter --setup -y      # non-interactive: auto-install everything it can
 alpharooter --doctor        # audit toolchain/drivers and required hardware
 alpharooter --ios           # read-only iOS detection + jailbreak advisory
+alpharooter --payloads      # read-only explanation of the iOS jailbreak payload chain
 alpharooter --jailbreak     # launch an installed palera1n/checkra1n on your owned device
 alpharooter --allow-self ...  # permit acting on the phone running the tool (off by default)
 alpharooter -y | --yes | --auto   # auto-accept install prompts (same as --setup -y)
@@ -147,6 +148,11 @@ Android workflow. "Rooting" iOS means **jailbreaking**, which is chip- and iOS-v
 
 - `alpharooter --ios` — **read-only** detection via `libimobiledevice` (model, iOS version) plus an
   honest advisory. It does not modify the device.
+- `alpharooter --payloads` — **read-only**, chip-aware explanation of the jailbreak payload chain
+  (DFU → checkm8 BootROM pwn → early-boot payload → bootstrap → loader + tweak runtime), so you know
+  what each stage does to the device before consenting. It is documentation only: **no payload or
+  exploit code ships in this repo** — every stage described runs inside the backend you install.
+  `--jailbreak` shows the same explanation before its typed confirmation.
 - `alpharooter --jailbreak` — detects an open-source backend you installed yourself and launches it,
   after a typed `JAILBREAK` confirmation. Alpharooter ships **no exploit code** and downloads nothing.
 
@@ -184,7 +190,8 @@ installs the fuller set via your package manager (or official Google platform-to
 `--setup -y` / `-y` accepts every prompt:
 - `adb` + `fastboot` (Android platform-tools) — the core requirement.
 - `libusb`, `usbutils` (`lsusb`) — USB access/debugging.
-- `python3` + `pip`, `mtkclient` — MediaTek BROM backend (dump / write / seccfg unlock).
+- `python3` + `pip`, `mtkclient` — MediaTek BROM backend (dump / write / seccfg unlock). mtkclient is not
+  on PyPI; `--setup` installs it from the official `bkerler/mtkclient` GitHub repo.
 - `heimdall` — Samsung Download-mode flash backend on Linux/macOS (Odin is Windows-only).
 - `libimobiledevice` + `usbmuxd` — iOS detection (`--ios` / `--jailbreak`).
 - **Magisk APK** — downloaded from the official `topjohnwu/Magisk` GitHub release, cached locally, and

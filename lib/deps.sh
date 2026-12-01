@@ -378,14 +378,19 @@ mtk_run() {
 # Install mtkclient (not on PyPI; falls back to the GitHub repo). Returns 1 on failure.
 install_mtkclient() {
   have python3 || { err "python3 required for mtkclient"; return 1; }
+  if ! python3 -m pip --version >/dev/null 2>&1; then
+    info "pip missing; bootstrapping with python3 -m ensurepip --user"
+    python3 -m ensurepip --user >/dev/null 2>&1 || install_component pip || true
+    python3 -m pip --version >/dev/null 2>&1 || { err "pip unavailable; install pip and re-run."; return 1; }
+  fi
   info "python3 -m pip install --user mtkclient"
-  if python3 -m pip install --user mtkclient 2>/dev/null; then
+  if python3 -m pip install --user mtkclient 2>/dev/null && mtkclient_present; then
     ok "mtkclient installed."
     return 0
   fi
-  info "Not on PyPI; installing from GitHub"
+  info "Not on PyPI (or incomplete); installing from GitHub"
   info "python3 -m pip install --user git+https://github.com/bkerler/mtkclient.git"
-  if python3 -m pip install --user "git+https://github.com/bkerler/mtkclient.git"; then
+  if python3 -m pip install --user "git+https://github.com/bkerler/mtkclient.git" && mtkclient_present; then
     ok "mtkclient installed."
     return 0
   fi
@@ -558,7 +563,7 @@ offer_optional_installs() {
   if [ "${ENV_KIND:-}" = "termux" ] && { ! have termux-usb || ! have termux-api; } && want "Install termux-api (USB-OTG helpers)?" y; then
     pkg_install termux-api
   fi
-  if ! mtkclient_present && have_any python3 && want "Install mtkclient (MediaTek BROM toolkit) via pip?" y; then
+  if ! mtkclient_present && have_any python3 && want "Install mtkclient (MediaTek BROM toolkit; pip, GitHub fallback)?" y; then
     install_mtkclient
   fi
 }

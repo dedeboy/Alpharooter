@@ -243,7 +243,7 @@ playbook_mediatek_backend() {
     warn "mtkclient is not installed."
     bullet "Install: pip install git+https://github.com/bkerler/mtkclient.git"
     bullet "Also needs: libusb + udev (run 'alpharooter --setup')."
-    if want "Install mtkclient via pip now?" y; then
+    if want "Install mtkclient now (pip, falls back to the GitHub repo)?" y; then
       have python3 || install_component python || return 1
       install_mtkclient || return 1
     else
@@ -297,8 +297,9 @@ playbook_mediatek_backend() {
 # ---------------------------------------------------------------------------
 
 heimdall_in_download_mode() {
-  have heimdall || have heimdall-flash || return 1
-  heimdall_run detect >/dev/null 2>&1
+  local bin
+  bin="$(heimdall_bin)" || return 1
+  run_timeout 10 "$bin" detect >/dev/null 2>&1
 }
 
 heimdall_guide_download() {

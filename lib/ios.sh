@@ -38,7 +38,7 @@ ios_info_key() {
     *) printf ''; return 1 ;;
   esac
   ios_valid_udid "$udid" || { printf ''; return 1; }
-  val="$(ideviceinfo -u "$udid" -k "$key" 2>/dev/null)" || { printf ''; return 1; }
+  val="$(run_timeout 8 ideviceinfo -u "$udid" -k "$key" 2>/dev/null)" || { printf ''; return 1; }
   ios_sanitize "$val"
 }
 
@@ -48,7 +48,7 @@ ios_list_udids() {
   while IFS= read -r line; do
     line="$(ios_sanitize "$line")"
     ios_valid_udid "$line" && printf '%s\n' "$line"
-  done < <(idevice_id -l 2>/dev/null)
+  done < <(run_timeout 8 idevice_id -l 2>/dev/null)
 }
 
 ios_jailbreak_advisory() {
@@ -76,6 +76,7 @@ ios_jailbreak_advisory() {
       ;;
   esac
   bullet "Alpharooter does not perform or automate iOS jailbreaks."
+  bullet "Run 'alpharooter --payloads' for a stage-by-stage explanation of the payload chain."
 }
 
 cmd_ios() {

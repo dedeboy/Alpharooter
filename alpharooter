@@ -49,6 +49,7 @@ ${C_BOLD}USAGE${C_RESET}
   alpharooter --setup         Provision adb/fastboot + optional components + udev
   alpharooter --doctor        Audit toolchain, drivers and required hardware
   alpharooter --ios           Read-only iOS detection + jailbreak advisory (no exploit)
+  alpharooter --payloads      Explain the iOS jailbreak payload chain (read-only)
   alpharooter --jailbreak     Launch an installed iOS backend (palera1n/checkra1n) on your device
   alpharooter --version
   alpharooter --help
@@ -214,6 +215,7 @@ main() {
       --setup) action="setup"; shift ;;
       --doctor) action="doctor"; shift ;;
       --ios) action="ios"; shift ;;
+      --payloads) action="payloads"; shift ;;
       --jailbreak) action="jailbreak"; shift ;;
       --detect|--status) action="detect"; shift ;;
       --unlock) action="unlock"; shift ;;
@@ -266,6 +268,7 @@ main() {
     setup) cmd_setup ;;
     doctor) cmd_doctor ;;
     ios) cmd_ios ;;
+    payloads) cmd_payloads ;;
     jailbreak) cmd_jailbreak ;;
     detect) cmd_detect ;;
     unlock) cmd_unlock ;;

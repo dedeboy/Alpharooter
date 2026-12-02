@@ -88,7 +88,7 @@ resolve_pkg() {
     heimdall)
       case "$mgr" in apt) echo heimdall-flash ;; pacman|dnf|brew) echo heimdall ;; *) echo "" ;; esac ;;
     usbutils)
-      case "$mgr" in *) echo usbutils ;; esac ;;
+      case "$mgr" in pkg) echo "" ;; *) echo usbutils ;; esac ;;
     libimobiledevice)
       case "$mgr" in
         apt) echo libimobiledevice-utils ;;
@@ -449,7 +449,11 @@ doctor() {
   doctor_row python3 python3
   doctor_row pip pip3 pip
   doctor_row heimdall heimdall
-  doctor_row lsusb lsusb
+  if [ "${ENV_KIND:-}" = "termux" ]; then
+    printf '  %s[!]%s %-16s %s\n' "$C_YELLOW" "$C_RESET" "lsusb" "n/a on Termux (root-repo only); use 'termux-usb -l'"
+  else
+    doctor_row lsusb lsusb
+  fi
   doctor_row ideviceinfo ideviceinfo
   doctor_row palera1n palera1n
   doctor_row checkra1n checkra1n
@@ -515,32 +519,11 @@ offer_optional_installs() {
     fetch_magisk_apk || warn "Magisk APK not downloaded; supply one with MAGISK_APK=/path/apk"
   fi
 
-  if ! have python3 && want "Install Python 3 (needed for mtkclient)?" y; then
-    install_component python
+  if [ "${ENV_KIND:-}" = "termux" ] && { ! have termux-usb || ! have termux-api; } && want "Install termux-api (USB-OTG helpers)?" y; then
+    pkg_install termux-api
   fi
-  if ! have_any pip pip3 && have_any python3 && want "Install pip?" y; then
-    install_component pip
-  fi
-  if ! libusb_present && want "Install libusb (needed by heimdall/mtkclient)?" y; then
-    install_component libusb
-  fi
-  if ! have heimdall && want "Install Heimdall (Samsung flashing on Linux/macOS)?" y; then
-    install_component heimdall
-  fi
-  if ! have lsusb && want "Install usbutils (lsusb, for USB debugging)?" y; then
-    install_component usbutils
-  fi
-  if ! have ideviceinfo && want "Install libimobiledevice (read-only iOS device info)?" y; then
-    install_component libimobiledevice
-  fi
-  if [ "${ENV_KIND:-}" != "macos" ] && ! have usbmuxd && want "Install usbmuxd (iOS USB multiplexer)?" y; then
-    install_component usbmuxd
-  fi
-  if { [ "${ENV_KIND:-}" = "linux" ] || [ "${ENV_KIND:-}" = "macos" ]; } && ! have_any palera1n checkra1n; then
-    info "iOS jailbreak uses a backend you install (not bundled, no exploit downloaded):"
-    bullet "palera1n  https://github.com/palera1n/palera1n  (A5-A11 bootrom)"
-    bullet "checkra1n https://checkra.in                    (A5-A11 bootrom)"
-    bullet "After installing one, run: alpharooter --jailbreak"
+  if [ "${ENV_KIND:-}" = "termux" ]; then
+    bullet "Also install the Termux:API *app* (F-Droid); termux-usb/termux-adb use it as the USB bridge."
   fi
   if [ "${ENV_KIND:-}" = "termux" ] && ! have_bin termux-adb; then
     warn "Plain Termux adb/fastboot only see USB when the HOST phone is rooted."
@@ -557,11 +540,41 @@ offer_optional_installs() {
       fi
     fi
   fi
-  if [ "${ENV_KIND:-}" = "linux" ] && want "Install Android udev rules for non-root USB access?" y; then
-    install_udev_rules
+
+  if ! have python3 && want "Install Python 3 (needed for mtkclient)?" y; then
+    install_component python
   fi
-  if [ "${ENV_KIND:-}" = "termux" ] && { ! have termux-usb || ! have termux-api; } && want "Install termux-api (USB-OTG helpers)?" y; then
-    pkg_install termux-api
+  if ! have_any pip pip3 && have_any python3 && want "Install pip?" y; then
+    install_component pip
+  fi
+  if ! libusb_present && want "Install libusb (needed by heimdall/mtkclient)?" y; then
+    install_component libusb
+  fi
+  if [ "${ENV_KIND:-}" != "termux" ]; then
+    if ! have heimdall && want "Install Heimdall (Samsung flashing on Linux/macOS)?" y; then
+      install_component heimdall
+    fi
+    if ! have lsusb && want "Install usbutils (lsusb, for USB debugging)?" y; then
+      install_component usbutils
+    fi
+    if ! have ideviceinfo && want "Install libimobiledevice (read-only iOS device info)?" y; then
+      install_component libimobiledevice
+    fi
+    if [ "${ENV_KIND:-}" != "macos" ] && ! have usbmuxd && want "Install usbmuxd (iOS USB multiplexer)?" y; then
+      install_component usbmuxd
+    fi
+    if { [ "${ENV_KIND:-}" = "linux" ] || [ "${ENV_KIND:-}" = "macos" ]; } && ! have_any palera1n checkra1n; then
+      info "iOS jailbreak uses a backend you install (not bundled, no exploit downloaded):"
+      bullet "palera1n  https://github.com/palera1n/palera1n  (A5-A11 bootrom)"
+      bullet "checkra1n https://checkra.in                    (A5-A11 bootrom)"
+      bullet "After installing one, run: alpharooter --jailbreak"
+    fi
+    if [ "${ENV_KIND:-}" = "linux" ] && want "Install Android udev rules for non-root USB access?" y; then
+      install_udev_rules
+    fi
+  else
+    bullet "Heimdall/iOS tools are PC-side and not packaged for Termux; skipped here."
+    bullet "lsusb (usbutils) is root-repo-only on Termux and needs root; use 'termux-usb -l' to list USB devices."
   fi
   if ! mtkclient_present && have_any python3 && want "Install mtkclient (MediaTek BROM toolkit; pip, GitHub fallback)?" y; then
     install_mtkclient

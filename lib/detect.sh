@@ -264,7 +264,9 @@ suggest_next_step() {
     bullet "No USB? Use wireless ADB: 'alpharooter --pair' (Android 11+), then '--connect'; or '--tcpip' from USB."
     bullet "Wi-Fi is the fast path; Bluetooth tethering only supplies an IP for the same ADB/TCP link. Neither can flash."
     if [ "${ENV_KIND:-}" = "termux" ]; then
-      bullet "Termux USB-OTG: run 'termux-usb -l' to list devices and grant access before 'adb devices' sees it."
+      bullet "Termux: plain adb/fastboot CANNOT see USB-OTG without root — run 'alpharooter --setup' to install termux-adb (used automatically)."
+      bullet "Also needed: the Termux:API app (F-Droid) + 'pkg install termux-api'; then 'termux-usb -l' lists the device and requests access."
+      bullet "After that 'termux-adb devices' should list it; first listing can lag ~60s (termux-api issue) — 'termux-adb kill-server' and replug to retry."
       bullet "If the phone/kernel lacks USB host mode, use a PC — plain adb cannot drive another phone."
     fi
     return
